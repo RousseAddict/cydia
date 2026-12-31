@@ -17,10 +17,21 @@ repo|package|name|section|description
 - `section` — Cydia category
 - `description` — short description
 
-Push to `main`; the workflow rebuilds and redeploys. Apps with multiple
-per-iOS builds (e.g. `oldpipe_ios6.ipa`, `oldpipe_ios8.ipa`) are packaged
-under one id with `firmware` version bounds so each device installs the
-matching build.
+Push to `main`; the workflow rebuilds and redeploys.
+
+### Apps with several per-iOS builds
+
+Tag each ipa with the lowest iOS it runs on (`oldpipe_ios6.ipa`,
+`oldpipe_ios8.ipa`; untagged = iOS 6). The app still becomes **one package
+with one version**: the `.deb` holds the lowest build as
+`/Applications/X.app`, plus the files that differ for each newer build under
+`X.app/.variants/iosN/`. Its `postinst` reads the device's iOS version and
+installs the newest build the device can run. There is nothing to choose and
+nothing to downgrade, and updates reach every iOS version.
+
+Listing the builds as separate versions of one package does not work: APT
+picks the candidate by version number only, ignoring `Depends`, so older iOS
+versions saw an update that could never install.
 
 ## Build
 
@@ -29,8 +40,16 @@ matching build.
 - **Local:** `./build.sh public` produces the repo tree in `public/`
   (needs `dpkg-dev`, `bzip2`, `unzip`, `git`).
 
-Version per package is `1.0+<commit-count>-ios<N>`, so a new commit to a
-source app repo makes Cydia offer an upgrade.
+Version per package is `1.0+<commit-count>`, so a new commit to a source app
+repo makes Cydia offer an upgrade.
+
+**Preview without deploying:** run the workflow from any branch other than
+`main` (`gh workflow run build-pages.yml --ref <branch>`). It builds the repo
+and uploads it as the `cydia-repo-preview` artifact instead of deploying it.
+To try it on a device, unzip it, serve it over HTTP
+(`python3 -m http.server 8000`) and add `http://<your-ip>:8000/` as the only
+source from this repo. Remove the production source while testing: its
+`-iosN` versions sort above the preview's.
 
 ## Add the repo in Cydia
 
